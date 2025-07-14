@@ -1,5 +1,6 @@
 # unpacker
 This tool can unpack:
+- ArchiCAD library cache files
 - Nokia flash images
 - Chromium resource packages
 - Android sparse boot images

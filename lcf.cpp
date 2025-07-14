@@ -34,10 +34,12 @@ static void extractFile(BinaryReader &is, const string &dir, Indent indent) {
     is.readInt();
     is.readInt();
     
-    cout << indent << "[FILE] " << is.readUnicodeString(is.readInt()) << endl;
+    string filename=is.readUnicodeString(is.readInt());
+    cout << indent << "[FILE] " << filename << endl;
     if (mimeTypeLength)
         cout << indent << "\tType: " << is.readString(mimeTypeLength) << endl;
-    is.skip(length);
+    
+    is.extract(dir+"/"+filename, 0, length, true);
 }
 
 static void extractDirectory(BinaryReader &is, const string &dir, Indent indent) {
