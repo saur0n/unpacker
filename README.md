@@ -59,7 +59,9 @@ This command will extract resources from file `installer.rcc` to directory `inst
 ./unpacker -o installer installer.rcc`
 ```
 
-## Extract all MIDI files from firmware
+## Extract all MIDI/JPEG files from firmware
 ```
-./unpacker -o directory -t @midi firmware.bin
+./unpacker -o directory -t @filetype firmware.bin
 ```
+
+Where `filetype` is `jpeg` or `midi`.

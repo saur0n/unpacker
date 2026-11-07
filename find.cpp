@@ -68,6 +68,95 @@ private:
     size_t offset;
 };
 
+static bool detectJpeg(StreamReader &reader, size_t offset) {
+    try {
+        bool result=false;
+        
+        if (reader.getByte()!=0xFF)
+            return false;
+        if (reader.getByte()!=0xD8)
+            return false;
+        
+        enum { START, MARKER, SCAN } state=START;
+        for (bool end=false; !end;) {
+            uint8_t byte=reader.getByte();
+            
+            if (state==START) {
+                if (byte!=0xFF)
+                    end=true;
+                else
+                    state=MARKER;
+            }
+            else if (state==MARKER) {
+                uint16_t length;
+                
+                switch (byte) {
+                case 0xC0:
+                case 0xC4:
+                case 0xDB:
+                case 0xE0:
+                case 0xE1:
+                case 0xE2:
+                case 0xE3:
+                case 0xE4:
+                case 0xE5:
+                case 0xE6:
+                case 0xE7:
+                case 0xE8:
+                case 0xE9:
+                case 0xEA:
+                case 0xEB:
+                case 0xEC:
+                case 0xED:
+                case 0xEE:
+                case 0xEF:
+                    length=reader.getShort();
+                    if (length<2)
+                        end=true;
+                    else
+                        reader.skip(length-2);
+                    state=START;
+                    break;
+                case 0xD0:
+                case 0xD1:
+                case 0xD2:
+                case 0xD3:
+                case 0xD4:
+                case 0xD5:
+                case 0xD6:
+                case 0xD7:
+                    state=START;
+                    break;
+                case 0x00:
+                case 0xDA:
+                    state=SCAN;
+                    break;
+                case 0xD9:
+                    end=true;
+                    result=true;
+                    break;
+                case 0xDD:
+                    reader.skip(4);
+                    state=START;
+                    break;
+                default:
+                    cout << "[JPEG] unknown chunk " << std::hex << unsigned(byte) << endl;
+                    end=true;
+                }
+            }
+            else if (state==SCAN) {
+                if (byte==0xFF)
+                    state=MARKER;
+            }
+        }
+        
+        return result;
+    }
+    catch (bool) {
+        return false;
+    }
+}
+
 static bool detectMidi(StreamReader &reader, size_t offset) {
     try {
         reader.match({'M', 'T', 'h', 'd'});
@@ -87,20 +176,20 @@ static bool detectMidi(StreamReader &reader, size_t offset) {
     }
 }
 
-static size_t findExtractMidi(BinaryReader &is, const string &outDir) {
+static size_t findExtract(bool (*detect)(StreamReader &reader, size_t offset), const char * extension, BinaryReader &is, const string &outDir) {
     ByteArray data=is.readAll();
     size_t count=0;
     
     for (size_t offset=0; offset<data.size(); offset++) {
         StreamReader reader(data, offset);
-        if (detectMidi(reader, offset)) {
+        if (detect(reader, offset)) {
             size_t length=reader.getOffset()-offset;
-            cout << "[MIDI] found at " << offset << ", " << length << " bytes" << endl;
+            cout << "[" << extension << "] found at " << offset << ", " << length << " bytes" << endl;
             
             char buffer[32];
             snprintf(buffer, sizeof(buffer), "0x%06zX", offset);
             
-            string filename=outDir+'/'+buffer+".midi";
+            string filename=outDir+'/'+buffer+'.'+extension;
             File outFile(filename.c_str(), O_WRONLY|O_TRUNC|O_CREAT);
             outFile.write(&data[offset], length);
             
@@ -112,8 +201,10 @@ static size_t findExtractMidi(BinaryReader &is, const string &outDir) {
 }
 
 size_t findExtract(BinaryReader &is, const string &format, const string &outDir) {
-    if (format=="midi")
-        return findExtractMidi(is, outDir);
+    if (format=="jpeg")
+        return findExtract(detectJpeg, "jpeg", is, outDir);
+    else if (format=="midi")
+        return findExtract(detectMidi, "midi", is, outDir);
     else
         return string::npos;
 }
