@@ -13,6 +13,7 @@ OBJECTS=\
 	build/akuvox.o \
 	build/android.o \
 	build/chromium.o \
+	build/find.o \
 	build/fpsx.o \
 	build/haier.o \
 	build/images.o \
